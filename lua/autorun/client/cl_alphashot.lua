@@ -461,10 +461,14 @@ local PREVIEW_MARGIN = 16 -- pixels from the screen's edges
 
 local showCameraRoll = CreateClientConVar( "alphashot_showcameraroll", "1", true, false, "Show each alphashot in the bottom right for a few seconds after it's taken.", 0, 1 )
 
+local showCrop = CreateClientConVar( "alphashot_showcrop", "0", true, false, "Outline the area alphashot_resolution captures.", 0, 1 )
+
 local previewMaterial
 local previewFirstDrawnAt -- nil until it's actually on screen, the countdown starts then
 
 local function drawPreview()
+    if not previewMaterial then return end
+
     -- the countdown starts on the first frame it's actually seen
     -- not while encoding froze the game, or while the camera was still out
     local now = RealTime()
@@ -475,7 +479,6 @@ local function drawPreview()
     local finished = shownFor > PREVIEW_HOLD_SECONDS + PREVIEW_SLIDE_SECONDS
     if finished or not showCameraRoll:GetBool() then
         previewMaterial = nil
-        hook.Remove( "HUDPaint", "alphashot_preview" )
         return
 
     end
@@ -496,6 +499,22 @@ local function drawPreview()
 
 end
 
+local function drawCrop()
+    if not showCrop:GetBool() then return end
+
+    -- one pixel outside the box, so the line never covers what's captured
+    local x, y, width, height = getCropBox()
+    surface.SetDrawColor( 0, 255, 255, 255 )
+    surface.DrawOutlinedRect( x - 1, y - 1, width + 2, height + 2 )
+
+end
+
+hook.Add( "HUDPaint", "alphashot_hud", function()
+    drawCrop()
+    drawPreview()
+
+end )
+
 -- Returns false if the png wouldn't load
 -- it's loaded from its own copy, not the saved file, see loadReusedMaterial
 -- the copy stays on disk, the preview draws from it for seconds after
@@ -510,8 +529,7 @@ local function showPreview( png, width, height )
     previewMaterial = material
     previewFirstDrawnAt = nil
 
-    -- the camera hides the HUD, HUDPaint included, so this waits until it's put away
-    hook.Add( "HUDPaint", "alphashot_preview", drawPreview )
+    -- the camera hides the HUD, HUDPaint included, so the preview waits until it's put away
     return true
 
 end
