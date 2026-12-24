@@ -463,6 +463,8 @@ local showCameraRoll = CreateClientConVar( "alphashot_showcameraroll", "1", true
 
 local showCrop = CreateClientConVar( "alphashot_showcrop", "0", true, false, "Outline the area alphashot_resolution captures.", 0, 1 )
 
+local takingShot = false -- the crop outline stays hidden while this is true
+
 local previewMaterial
 local previewFirstDrawnAt -- nil until it's actually on screen, the countdown starts then
 
@@ -500,7 +502,7 @@ local function drawPreview()
 end
 
 local function drawCrop()
-    if not showCrop:GetBool() then return end
+    if takingShot or not showCrop:GetBool() then return end
 
     -- one pixel outside the box, so the line never covers what's captured
     local x, y, width, height = getCropBox()
@@ -509,11 +511,9 @@ local function drawCrop()
 
 end
 
-hook.Add( "HUDPaint", "alphashot_hud", function()
-    drawCrop()
-    drawPreview()
-
-end )
+-- DrawOverlay still draws with the camera out or the HUD off, HUDPaint doesn't
+hook.Add( "DrawOverlay", "alphashot_crop", drawCrop )
+hook.Add( "HUDPaint", "alphashot_preview", drawPreview )
 
 -- Returns false if the png wouldn't load
 -- it's loaded from its own copy, not the saved file, see loadReusedMaterial
@@ -639,11 +639,13 @@ end
 
 local function requestAlphashot( options )
     gui.HideGameUI() -- captures come back empty while it's open
+    takingShot = true
 
     -- captures only work while rendering, so it's taken next frame
     hook.Add( "PostRender", "alphashot", function()
         hook.Remove( "PostRender", "alphashot" )
         takeAlphashot( options )
+        takingShot = false
 
     end )
 end
