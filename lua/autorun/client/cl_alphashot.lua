@@ -404,7 +404,27 @@ local whiteMaterial = CreateMaterial( "alphashot_white", "UnlitGeneric", {
     ["$nofog"] = 1,
 } )
 
-local function captureWithMapAs( mapMaterial, width, height )
+-- "width height" of a box in the middle of the screen, "0 0" for the whole screen
+local resolution = CreateClientConVar( "alphashot_resolution", "0 0", true, false, "Size of the centered box to capture, eg alphashot_resolution 256 64. 0 0 is the whole screen." )
+
+-- the box to capture, never bigger than the screen
+local function getCropBox()
+    local screenWidth, screenHeight = ScrW(), ScrH()
+    local wantedWidth, wantedHeight = string.match( resolution:GetString(), "(%d+)%D+(%d+)" )
+    local width = tonumber( wantedWidth ) or 0
+    local height = tonumber( wantedHeight ) or 0
+
+    width = width > 0 and math.min( width, screenWidth ) or screenWidth
+    height = height > 0 and math.min( height, screenHeight ) or screenHeight
+
+    local x = math.floor( ( screenWidth - width ) / 2 )
+    local y = math.floor( ( screenHeight - height ) / 2 )
+
+    return x, y, width, height
+
+end
+
+local function captureWithMapAs( mapMaterial, x, y, width, height )
     -- paint the map, brush entities included, in one flat color
     render.WorldMaterialOverride( mapMaterial )
     render.BrushMaterialOverride( mapMaterial )
@@ -413,8 +433,8 @@ local function captureWithMapAs( mapMaterial, width, height )
     render.RenderView( {
         x = 0,
         y = 0,
-        w = width,
-        h = height,
+        w = ScrW(), -- the whole view is drawn, only the capture is cropped
+        h = ScrH(),
         drawhud = false,
         drawviewmodel = true,
         drawmonitors = false,
@@ -424,7 +444,7 @@ local function captureWithMapAs( mapMaterial, width, height )
     render.WorldMaterialOverride()
     render.BrushMaterialOverride()
 
-    return render.Capture( { format = "rgb", x = 0, y = 0, w = width, h = height } )
+    return render.Capture( { format = "rgb", x = x, y = y, w = width, h = height } )
 
 end
 
@@ -529,13 +549,13 @@ end
 -- options.fromTemu paints on the fake checkerboard
 -- options.uncompressed skips COMPRESSING, saving exactly the pixels worked out here
 local function takeAlphashot( options )
-    local width, height = ScrW(), ScrH()
+    local x, y, width, height = getCropBox()
 
-    local screenCopy = getScreenCopyTarget( width, height )
+    local screenCopy = getScreenCopyTarget( ScrW(), ScrH() )
     render.CopyRenderTargetToTexture( screenCopy )
 
-    local blackPicture = captureWithMapAs( blackMaterial, width, height )
-    local whitePicture = captureWithMapAs( whiteMaterial, width, height )
+    local blackPicture = captureWithMapAs( blackMaterial, x, y, width, height )
+    local whitePicture = captureWithMapAs( whiteMaterial, x, y, width, height )
 
     -- before anything slow, so the freeze shows the frame from before the shot
     render.DrawTextureToScreen( screenCopy )
