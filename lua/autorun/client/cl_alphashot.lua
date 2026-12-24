@@ -504,6 +504,13 @@ end
 local function drawCrop()
     if takingShot or not showCrop:GetBool() then return end
 
+    -- only while one of the two alphashot cameras is in hand
+    local weapon = LocalPlayer():GetActiveWeapon()
+    if not IsValid( weapon ) then return end
+
+    local class = weapon:GetClass()
+    if class ~= "alphashot_camera" and class ~= "alphashot_camera_temu" then return end
+
     -- one pixel outside the box, so the line never covers what's captured
     local x, y, width, height = getCropBox()
     surface.SetDrawColor( 0, 255, 255, 255 )
